@@ -1,9 +1,8 @@
-// ShunSources v5.7 -> Yingxia / CatVod QuickJS port of 悦听有声书.
+// ShunSources v5.7 -> Yingxia QuickJS port of 悦听有声书.
+// Standalone Yingxia QuickJS spider: no bare "catvod" module import is required.
 // The source uses public WordPress pages and AudioIgniter playlist JSON.
-// SSTS host.getString/parseHtml calls have been replaced with async CatVod net.req
+// SSTS host.getString/parseHtml calls have been replaced with async Yingxia net.req
 // plus narrowly-scoped HTML extraction for this site's documented page structure.
-
-import { Spider } from "catvod";
 
 const SITE = "https://www.ytysxs.com/";
 const CATEGORIES = [
@@ -242,7 +241,7 @@ function playlistUrls(html, base) {
   return result;
 }
 
-export default class YueTingYouSheng extends Spider {
+export default class YueTingYouSheng {
   async requestText(url, options = {}) {
     if (!this.net || typeof this.net.req !== "function") throw new Error("当前 Yingxia JavaScript 运行时没有提供 net.req");
     const response = await this.net.req(url, Object.assign({

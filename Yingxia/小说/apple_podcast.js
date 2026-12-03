@@ -1,9 +1,8 @@
 // ShunSources v5.7 -> Yingxia / CatVod QuickJS pilot port.
+// Standalone Yingxia QuickJS spider: no bare "catvod" module import is required.
 // Adapted from the user's supplied podcast.js. The original source's RSS and
 // Apple Podcasts directory logic is retained; SSTS host calls are replaced by
-// Yingxia's asynchronous CatVod net API.
-
-import { Spider } from "catvod";
+// Yingxia's asynchronous Yingxia net API.
 
 const TOPICS = ["新闻", "故事", "文化", "科技", "历史", "商业"];
 const DIRECTORY = "https://itunes.apple.com/search";
@@ -91,7 +90,7 @@ function buildVod(book) {
   };
 }
 
-export default class ShunApplePodcast extends Spider {
+export default class ShunApplePodcast {
   async requestText(url, options = {}) {
     if (!this.net || typeof this.net.req !== "function") {
       throw new Error("当前 Yingxia JavaScript 运行时没有提供 CatVod net.req");
