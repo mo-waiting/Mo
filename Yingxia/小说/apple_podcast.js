@@ -91,6 +91,36 @@ function buildVod(book) {
 }
 
 class ShunApplePodcast {
+  // Yingxia QuickJS JS Spider contract (Docs/DEVELOPMENT.md, "JS Spider runtime").
+  // These method names and JSON-string return values are the host-facing API.
+  init(ext) {
+    this.ext = ext == null ? {} : ext;
+  }
+
+  async home(filter) {
+    return JSON.stringify(await this.homeContent(filter));
+  }
+
+  async homeVod() {
+    return JSON.stringify({ list: [] });
+  }
+
+  async category(tid, pg, filter, extend) {
+    return JSON.stringify(await this.categoryContent(tid, pg, filter, extend));
+  }
+
+  async detail(id) {
+    return JSON.stringify(await this.detailContent([id]));
+  }
+
+  async search(key, quick, pg) {
+    return JSON.stringify(await this.searchContent(key, pg == null ? "1" : pg, quick));
+  }
+
+  async play(flag, id, flags) {
+    return JSON.stringify(await this.playerContent(flag, id, flags));
+  }
+
   async requestText(url, options = {}) {
     if (!this.net || typeof this.net.req !== "function") {
       throw new Error("当前 Yingxia JavaScript 运行时没有提供 CatVod net.req");

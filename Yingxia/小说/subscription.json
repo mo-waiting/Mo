@@ -4,7 +4,7 @@
       "key": "shun_yue_ting",
       "name": "悦听有声书（ShunSources 移植）",
       "type": 3,
-      "api": "./yue_ting.js",
+      "api": "./yue_tingjs",
       "searchable": 0,
       "quickSearch": 0,
       "filterable": 0,
