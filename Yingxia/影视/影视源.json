@@ -2,7 +2,7 @@
   "sites": [
     {
       "key": "juhe",
-      "name": "全站聚会",
+      "name": "全站聚合",
       "type": 3,
       "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/全站聚合.py",
       "searchable": 1,
