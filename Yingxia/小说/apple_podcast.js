@@ -90,7 +90,7 @@ function buildVod(book) {
   };
 }
 
-export default class ShunApplePodcast {
+class ShunApplePodcast {
   async requestText(url, options = {}) {
     if (!this.net || typeof this.net.req !== "function") {
       throw new Error("当前 Yingxia JavaScript 运行时没有提供 CatVod net.req");
@@ -281,4 +281,14 @@ export default class ShunApplePodcast {
     else if (/\.(m4a|m4b|mp4)(?:[?#]|$)/i.test(mediaUrl)) result.format = "audio/mp4";
     return result;
   }
+}
+
+// Yingxia invokes the JavaScript module's default export as a factory function.
+// Return a spider instance here; do not export the class itself as the default.
+export default function createShunApplePodcast() {
+  const spider = new ShunApplePodcast();
+  // Preserve a host-provided network adapter if the loader binds it to the
+  // factory call. Some loaders attach it to the returned spider afterwards.
+  if (typeof this !== "undefined" && this && this.net) spider.net = this.net;
+  return spider;
 }

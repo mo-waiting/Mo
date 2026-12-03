@@ -241,7 +241,7 @@ function playlistUrls(html, base) {
   return result;
 }
 
-export default class YueTingYouSheng {
+class YueTingYouSheng {
   async requestText(url, options = {}) {
     if (!this.net || typeof this.net.req !== "function") throw new Error("当前 Yingxia JavaScript 运行时没有提供 net.req");
     const response = await this.net.req(url, Object.assign({
@@ -347,4 +347,14 @@ export default class YueTingYouSheng {
     const url = urlFromEpisodeId(id);
     return { parse: 0, url, header: { Referer: SITE } };
   }
+}
+
+// Yingxia invokes the JavaScript module's default export as a factory function.
+// Return a spider instance here; do not export the class itself as the default.
+export default function createYueTingYouSheng() {
+  const spider = new YueTingYouSheng();
+  // Preserve a host-provided network adapter if the loader binds it to the
+  // factory call. Some loaders attach it to the returned spider afterwards.
+  if (typeof this !== "undefined" && this && this.net) spider.net = this.net;
+  return spider;
 }
