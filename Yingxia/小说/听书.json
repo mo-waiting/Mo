@@ -16,11 +16,7 @@
       "api": "https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/小说/shuyinfm.py",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 0,
-      "ext": {
-        "host": "https://m.mekui.com",
-        "lineIndex": -1
-      }
+      "filterable": 1,
     },
   ]
 }
