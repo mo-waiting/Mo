@@ -1,8 +1,4 @@
 {
-  "yingxia": {
-    "version": 1,
-    "kind": "built-in sources"
-  },
   "sites": [
     {
       "key": "tingyou",
@@ -12,8 +8,6 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
-      "yingxia": {
-        "tmdb": false
       }
     },
     {
@@ -28,6 +22,6 @@
         "host": "https://m.mekui.com",
         "lineIndex": -1
       }
-    }
+    },
   ]
 }
