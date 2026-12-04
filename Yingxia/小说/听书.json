@@ -16,5 +16,18 @@
         "tmdb": false
       }
     },
+    {
+      "key": "shuyin_ecms",
+      "name": "书音FM",
+      "type": 3,
+      "api": "./shuyinfm.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "ext": {
+        "host": "https://m.mekui.com",
+        "lineIndex": -1
+      }
+    }
   ]
 }
