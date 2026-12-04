@@ -13,7 +13,7 @@
       "key": "shuyin",
       "name": "书音FM",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/小说/shuyinfm.py",
+      "api": "https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/小说/书音FM.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
