@@ -45,6 +45,16 @@ CHAPTER_PAGE_SIZE = 50
 MAX_CHAPTERS = 5000
 TIMEOUT = 15
 
+# 固定展示的四个栏目。ID 沿用此前书音 FM 栏目导航/旧版源中记录的 classid。
+# 分类标题由本地常量控制；分类内容仍通过 ECMS movie/list API 动态获取。
+FIXED_CATEGORIES = (
+    ("28", "有声小说"),
+    ("29", "广播剧"),
+    ("30", "评书"),
+    ("31", "百家讲坛"),
+)
+FIXED_CATEGORY_IDS = frozenset(item[0] for item in FIXED_CATEGORIES)
+
 UA = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) "
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 "
@@ -279,7 +289,7 @@ class Spider(SpiderBase):
         self.timeout = TIMEOUT
         self._cookiejar = CookieJar()
         self._opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self._cookiejar))
-        self._category_names = {}
+        self._category_names = dict(FIXED_CATEGORIES)
         self._work_cache = {}
         self._chapter_cache = {}
         self._last_error = ""
@@ -465,12 +475,14 @@ class Spider(SpiderBase):
         return output
 
     def homeContent(self, filter):
-        payload = self._api_json({"act": "navigation", "mod": "column", "classid": "0"})
-        categories = self._extract_category_items(payload)
-        if not categories:
-            # 不伪造未从站点取到的分类；保留“全部”入口便于确认基础 API 是否可用。
-            categories = [{"type_id": "0", "type_name": "全部内容"}]
-        return {"class": categories, "filters": {}}
+        # 固定只展示四个指定栏目，不再请求 navigation API 生成分类列表。
+        return {
+            "class": [
+                {"type_id": cid, "type_name": name}
+                for cid, name in FIXED_CATEGORIES
+            ],
+            "filters": {},
+        }
 
     def homeVideoContent(self):
         payload = self._api_movie_list("0", 1, 20, "onclick desc")
@@ -484,7 +496,9 @@ class Spider(SpiderBase):
 
     def categoryContent(self, tid, pg, filter, extend):
         page = _to_int(pg, 1)
-        class_id = _as_text(tid or "0")
+        class_id = _as_text(tid or "")
+        if class_id not in FIXED_CATEGORY_IDS:
+            return {"page": page, "pagecount": 1, "limit": PAGE_SIZE, "total": 0, "list": []}
         payload = self._api_movie_list(class_id, page, PAGE_SIZE)
         rows = _extract_rows(payload)
         items = []
