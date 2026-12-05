@@ -1,15 +1,6 @@
 {
   "sites": [
     {
-      "key": "juhe",
-      "name": "全站聚合",
-      "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/全站聚合.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
       "key": "jpyy",
       "name": "金牌影院",
       "type": 3,
@@ -23,15 +14,6 @@
       "name": "橘汁视频",
       "type": 3,
       "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/橘汁视频.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
-      "key": "guazi",
-      "name": "瓜子",
-      "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/瓜子.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
