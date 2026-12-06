@@ -10,6 +10,15 @@
       "filterable": 1
     },
     {
+      "key": "guazi",
+      "name": "瓜子",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/瓜子.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
       "key": "jpyy",
       "name": "金牌影院",
       "type": 3,
@@ -20,9 +29,9 @@
     },
     {
       "key": "juzhisp",
-      "name": "橘汁视频",
+      "name": "橘汁",
       "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/橘汁视频.py",
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/橘汁.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
@@ -65,27 +74,27 @@
     },
     {
       "key": "gulujh",
-      "name": "咕噜聚合",
+      "name": "咕噜",
       "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/咕噜聚合.py",
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/咕噜.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
     }, 
     {
       "key": "dsxys",
-      "name": "大师兄影视",
+      "name": "大师兄",
       "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/大师兄影视.py",
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/大师兄.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
     },
     {
       "key": "xianyu",
-      "name": "咸鱼影视",
+      "name": "咸鱼",
       "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/咸鱼影视.py",
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/咸鱼.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
