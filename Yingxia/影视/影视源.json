@@ -1,15 +1,6 @@
 {
   "sites": [
     {
-      "key": "4kzj",
-      "name": "4K之家",
-      "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/4K之家.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
       "key": "guazi",
       "name": "瓜子",
       "type": 3,
