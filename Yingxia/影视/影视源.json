@@ -135,14 +135,5 @@
       "quickSearch": 1,
       "filterable": 1
     },
-    {
-      "key": "jumi",
-      "name": "剧迷",
-      "type": 3,
-      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/Yingxia/影视/剧迷.js",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
   ]
 }
