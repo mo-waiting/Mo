@@ -226,6 +226,7 @@ class Spider(BaseSpider):
         self.headers = {}
         self._refresh_headers()
 
+
     def init(self, extend=""):
         config = self._parse_extend(extend)
         raw_host = str(config.get("host") or self.DEFAULT_HOST).strip().rstrip("/")
@@ -427,6 +428,123 @@ class Spider(BaseSpider):
         match = re.search(rf"\b{re.escape(name)}\s*=\s*[\"']([^\"']*)", attrs or "", re.I)
         return html_module.unescape(match.group(1).strip()) if match else ""
 
+    def _image_url(self, value, base_url):
+        """Normalize a poster URL and avoid lazy-load placeholder images."""
+        value = html_module.unescape(str(value or "")).strip().replace("\\/", "/")
+        if not value:
+            return ""
+        # CSS background-image values may also be stored in data attributes.
+        css = re.search(r"url\(\s*[\"']?([^)'\"]+)", value, re.I)
+        if css:
+            value = css.group(1).strip()
+        value = value.strip(" \t\r\n\'\"")
+        lower = value.lower()
+        if lower.startswith(("data:", "blob:", "javascript:", "#")):
+            return ""
+        if not value or lower in {"about:blank", "none", "null"}:
+            return ""
+        if value.startswith("//"):
+            value = "https:" + value
+        else:
+            value = self._absolute(value, base_url or self.host)
+        parsed = urlparse(value)
+        # The live site canonicalizes to HTTPS. Use HTTPS for its own cover paths
+        # so iOS image loading does not receive mixed/insecure HTTP poster URLs.
+        if parsed.scheme == "http" and (parsed.hostname or "").lower() in {"www.dsxys8.com", "dsxys8.com"}:
+            value = "https://" + value[len("http://"):]
+        path_lower = (urlparse(value).path or "").lower()
+        if any(token in path_lower for token in (
+            "/loading.", "/lazyload.", "lazyload.gif", "/placeholder.",
+            "/no-pic", "/nopic", "/default-pic", "/default.jpg", "/blank.",
+            "/transparent.", "/1x1.",
+        )):
+            return ""
+        return value if value.startswith(("http://", "https://")) else ""
+
+    def _extract_cover_url(self, fragment, base_url):
+        """Extract the poster from the site's lazy-load markup.
+
+        The site's TVBox parsing configuration identifies the real poster field as
+        `original="..."`.  Its visible `src` may only be a lazy-load placeholder.
+        Keep `original` ahead of every fallback, and inspect wrapper nodes too because
+        some pages attach image attributes to a lazyload span/div rather than <img>.
+        """
+        if not fragment:
+            return ""
+        tree = _parse_html_tree(fragment)
+        nodes = list(_walk_html(tree))
+
+        # Detail pages may expose the poster directly in Open Graph metadata.
+        for node in nodes:
+            if node.tag != "meta":
+                continue
+            prop = (node.attrs.get("property") or node.attrs.get("name") or "").strip().lower()
+            if prop in {"og:image", "og:image:url", "twitter:image", "twitter:image:src"}:
+                image = self._image_url(node.attrs.get("content"), base_url)
+                if image:
+                    return image
+
+        priorities = (
+            # Site-specific real poster attribute — this was missing previously.
+            "original",
+            "data-original", "data-src", "data-lazy-src", "data-lazyload",
+            "data-echo", "data-ks-lazyload", "data-actualsrc", "data-url",
+            "data-pic", "data-img", "data-image", "data-background", "data-bg",
+            "data-thumb", "data-poster", "data-srcset", "srcset", "src",
+        )
+        image_keys = set(priorities)
+        # First inspect image elements. Then inspect wrapper/anchor elements that
+        # carry lazy-load attributes in some templates.
+        image_nodes = [node for node in nodes if node.tag in {"img", "source"}]
+        wrapper_nodes = [
+            node for node in nodes
+            if node not in image_nodes and any(key in node.attrs for key in image_keys)
+        ]
+
+        # Poster/lazyload containers are more likely to hold a page's actual cover
+        # than logos or unrelated images in the header/footer.
+        def poster_context(node):
+            current = node
+            for _ in range(4):
+                if current is None:
+                    break
+                cls = str(current.attrs.get("class", "")).lower()
+                if any(token in cls for token in (
+                    "lazyload", "poster", "cover", "thumb", "vod-pic",
+                    "video-pic", "module-item-pic", "stui-vodlist__thumb",
+                    "myui-vodlist__thumb", "hl-item-thumb",
+                )):
+                    return True
+                current = current.parent
+            return False
+
+        ordered_nodes = sorted(
+            image_nodes + wrapper_nodes,
+            key=lambda node: (not poster_context(node), 0 if node.tag in {"img", "source"} else 1),
+        )
+        for key in priorities:
+            for node in ordered_nodes:
+                raw = node.attrs.get(key, "")
+                if key in {"srcset", "data-srcset"} and raw:
+                    # Pick the first usable candidate; a later fallback pass handles
+                    # the ordinary src if all srcset candidates are invalid.
+                    candidates = [part.strip().split()[0] for part in raw.split(",") if part.strip()]
+                else:
+                    candidates = [raw] if raw else []
+                for candidate in candidates:
+                    image = self._image_url(candidate, base_url)
+                    if image:
+                        return image
+
+        # Some CMS templates store the poster as CSS background-image.
+        for node in nodes:
+            style = node.attrs.get("style", "")
+            if style and re.search(r"background(?:-image)?\s*:", style, re.I):
+                image = self._image_url(style, base_url)
+                if image:
+                    return image
+        return ""
+
     def _parse_video_list(self, source, page_url):
         records = []
         seen = set()
@@ -448,8 +566,10 @@ class Spider(BaseSpider):
             if not title:
                 continue
             title = self._clean_site_title(title)
-            pic_match = re.search(r"(?:data-original|data-src|src)=[\"']([^\"']+)", body, re.I)
-            pic = self._absolute(pic_match.group(1), absolute) if pic_match else ""
+            # Include the anchor's own attributes as well as its children. This
+            # handles lazy-load attributes in any order, including the site's
+            # `original` poster field on an img or its lazyload wrapper.
+            pic = self._extract_cover_url("<a %s>%s</a>" % (attrs, body), absolute)
             remark_match = re.search(r"(?:pic-text|text-right|text-muted|remark|remarks|subtitle|status)[^>]*>(.*?)</(?:span|p|div)>", body, re.I | re.S)
             remark = self._clean_site_text(remark_match.group(1)) if remark_match else ""
             records.append({
@@ -680,11 +800,9 @@ class Spider(BaseSpider):
         if title_val:
             item["vod_name"] = self._clean_site_title(title_val)
 
-        pic = re.search(r'<meta\b[^>]*property=["\']og:image["\'][^>]*content=["\']([^"\']+)', source, re.I)
-        if not pic:
-            pic = re.search(r'(?:data-original|data-src|src)=["\']([^"\']+\.(?:jpg|jpeg|png|webp))', source, re.I)
-        if pic:
-            item["vod_pic"] = self._absolute(pic.group(1), detail_url)
+        detail_pic = self._extract_cover_url(source, detail_url)
+        if detail_pic:
+            item["vod_pic"] = detail_pic
 
         # Prefer visible synopsis blocks when present; fall back to the page's own
         # description metadata. Never add promotional/source-brand text.
