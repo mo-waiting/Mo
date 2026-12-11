@@ -566,22 +566,31 @@ def _hg_route_of(tid):
         return t
     return _HG_ALIAS.get(t, "real-drama")
 
+# 分类/排行榜页缓存：进程内 120 秒，重复打开零请求。
+_HG_PAGE_CACHE = {}
+_HG_PAGE_CACHE_TTL = 120
+
+
 def _hg_category_page(route, cat, page):
     """官方分类页：/category/{route}/{item}?page=N，数据在 _ROUTER_DATA。"""
     route = _hg_route_of(route)
+    _pg = max(1, int(page or 1))
+    _ck = ("cat", route, str(cat or ""), _pg)
+    _hit = _HG_PAGE_CACHE.get(_ck)
+    if _hit and time.time() - _hit[0] < _HG_PAGE_CACHE_TTL:
+        return _hit[1]
     path = "/category/" + route
     if cat:
         path += "/" + str(cat)
-    sess = requests.Session()
-    sess.trust_env = False
-    sess.headers.update({"User-Agent": UA, "Referer": SITE + "/"})
-    r = sess.get(SITE + path, params={"page": str(max(1, int(page or 1)))}, timeout=25)
+    sess = _session()
+    r = sess.get(SITE + path, params={"page": str(_pg)}, headers={"Referer": SITE + "/"}, timeout=25)
     html = r.text or ""
     m = re.search(r"(?:window\.)?_ROUTER_DATA\s*=\s*", html)
     if not m:
         raise HongguoPluginError("分类页没有路由数据")
     v, _ = json.JSONDecoder().raw_decode(html[m.end():])
     p = ((v.get("loaderData") or {}).get("category_$") or {})
+    _HG_PAGE_CACHE[_ck] = (time.time(), p)
     return p
 
 # 首页“推荐”榜单：banner 横幅 + homeSections 热播榜（all/human/comic/ai）
@@ -602,33 +611,113 @@ def _hg_recommend_tab(tab):
         return "ai"
     return "all"
 
+def _hg_fill_banner_cnt(rows):
+    """banner 横幅没有 episode_cnt:并发取详情补全(最多 4 条,总等 4 秒),失败留空。"""
+    miss = []
+    for x in rows:
+        if not isinstance(x, dict):
+            continue
+        vd = x.get("video_data") if isinstance(x.get("video_data"), dict) else x
+        if not (vd.get("episode_cnt") or x.get("episode_cnt")):
+            sid = str(vd.get("series_id") or x.get("series_id") or "")
+            if sid:
+                miss.append((x, sid))
+    if not miss:
+        return
+    miss = miss[:4]
+    import threading as _th
+
+    def _one(pair):
+        x, sid = pair
+        try:
+            sd = _hg_sd(sid)
+            c = sd.get("episode_cnt") if isinstance(sd, dict) else 0
+            if c:
+                x["episode_cnt"] = c
+        except Exception:
+            pass
+
+    ts = [_th.Thread(target=_one, args=(p,), daemon=True) for p in miss]
+    for t in ts:
+        t.start()
+    deadline = time.time() + 4
+    for t in ts:
+        left = deadline - time.time()
+        if left <= 0:
+            break
+        t.join(timeout=left)
+
+
+# 首页推荐缓存：进程内 120 秒；init() 后台预取，重复打开零请求。
+_HG_HOME_CACHE = {}
+_HG_HOME_CACHE_TTL = 120
+_HG_HOME_FETCHING = {}
+_HG_HOME_PREFETCHED = [False]
+
+
+def _hg_prefetch_home():
+    try:
+        _hg_recommend_rows("all")
+    except Exception:
+        pass
+
+
 def _hg_recommend_rows(tab="all"):
     """首页推荐：banner 横幅在前，热播榜在后，按 series_id 去重。
     默认“热播短剧”合并四个榜单（短剧/真人剧/漫剧/AI剧，约 31 条）；
     选了具体榜单时只取该榜（约 13 条）。"""
     tab = _hg_recommend_tab(tab)
-    page = ((_data(SITE + "/").get("loaderData") or {}).get("page") or {})
-    rows = []
-    seen = set()
-    for src in (page.get("bannerList") or []):
-        sid = str((src or {}).get("series_id") or "")
-        if sid and sid not in seen:
-            seen.add(sid)
-            rows.append(src)
-    sections = page.get("homeSections") or []
-    wanted = ["all", "human", "comic", "ai"] if tab == "all" else [tab]
-    for want in wanted:
-        for section in sections:
-            if str((section or {}).get("tab_type") or "") != want:
-                continue
-            for src in (section.get("video_list") or []):
-                sid = str((src or {}).get("series_id") or "")
-                if sid and sid not in seen:
-                    seen.add(sid)
-                    rows.append(src)
-    if not rows:
-        raise HongguoPluginError("首页没有推荐数据")
-    return rows
+    _ck = str(tab)
+    _hit = _HG_HOME_CACHE.get(_ck)
+    if _hit and time.time() - _hit[0] < _HG_HOME_CACHE_TTL:
+        _rows = _hit[1]
+        _hg_fill_banner_cnt(_rows)
+        return _rows
+    # 别人正在取同一榜：等它（最多 10 秒，首页+横幅补集数最慢约 6.5 秒），不要重复发请求
+    _ev = _HG_HOME_FETCHING.get(_ck)
+    if _ev is not None:
+        try:
+            _ev.wait(timeout=10)
+        except Exception:
+            pass
+        _hit = _HG_HOME_CACHE.get(_ck)
+        if _hit and time.time() - _hit[0] < _HG_HOME_CACHE_TTL:
+            _rows = _hit[1]
+            _hg_fill_banner_cnt(_rows)
+            return _rows
+    _ev = threading.Event()
+    _HG_HOME_FETCHING[_ck] = _ev
+    try:
+        page = ((_data(SITE + "/").get("loaderData") or {}).get("page") or {})
+        rows = []
+        seen = set()
+        for src in (page.get("bannerList") or []):
+            sid = str((src or {}).get("series_id") or "")
+            if sid and sid not in seen:
+                seen.add(sid)
+                rows.append(src)
+        sections = page.get("homeSections") or []
+        wanted = ["all", "human", "comic", "ai"] if tab == "all" else [tab]
+        for want in wanted:
+            for section in sections:
+                if str((section or {}).get("tab_type") or "") != want:
+                    continue
+                for src in (section.get("video_list") or []):
+                    sid = str((src or {}).get("series_id") or "")
+                    if sid and sid not in seen:
+                        seen.add(sid)
+                        rows.append(src)
+        if not rows:
+            raise HongguoPluginError("首页没有推荐数据")
+        _hg_fill_banner_cnt(rows)
+        _HG_HOME_CACHE[_ck] = (time.time(), rows)
+        return rows
+    finally:
+        _HG_HOME_FETCHING.pop(_ck, None)
+        try:
+            _ev.set()
+        except Exception:
+            pass
 
 # 排行榜与新剧：官网 /rank/{route}?page=N，数据在 _ROUTER_DATA 的 content.rankList（每页 20 条）
 _HG_RANK_ROUTES = (
@@ -643,10 +732,13 @@ def _hg_rank_page(route, page):
     route = str(route or "hot-drama").strip()
     if route not in _HG_RANK_ROUTE_SET and route != "new-drama":
         route = "hot-drama"
-    sess = requests.Session()
-    sess.trust_env = False
-    sess.headers.update({"User-Agent": UA, "Referer": SITE + "/"})
-    r = sess.get(SITE + "/rank/" + route, params={"page": str(max(1, int(page or 1)))}, timeout=25)
+    _pg = max(1, int(page or 1))
+    _ck = ("rank", route, _pg)
+    _hit = _HG_PAGE_CACHE.get(_ck)
+    if _hit and time.time() - _hit[0] < _HG_PAGE_CACHE_TTL:
+        return _hit[1]
+    sess = _session()
+    r = sess.get(SITE + "/rank/" + route, params={"page": str(_pg)}, headers={"Referer": SITE + "/"}, timeout=25)
     html = r.text or ""
     m = re.search(r"(?:window\.)?_ROUTER_DATA\s*=\s*", html)
     if not m:
@@ -661,7 +753,41 @@ def _hg_rank_page(route, page):
     if not isinstance(d, dict):
         raise HongguoPluginError("排行榜页没有数据")
     content = d.get("content") or {}
-    return content.get("rankList") or []
+    _rows = content.get("rankList") or []
+    _HG_PAGE_CACHE[_ck] = (time.time(), _rows)
+    return _rows
+
+def _tag_names(tags, limit=2):
+    """标签字段 -> 名字列表(最多 limit 个)。tags 可为字符串列表/字典列表/单个字符串。"""
+    out = []
+    if isinstance(tags, str):
+        tags = [tags]
+    if isinstance(tags, list):
+        for t in tags[:limit]:
+            if isinstance(t, dict):
+                n = str(t.get("name") or t.get("title") or "").strip()
+            else:
+                n = str(t or "").strip()
+            if n:
+                out.append(n)
+    return out
+
+
+def _tags_from_category_list(cat_list):
+    """category_list(一级分类/二级分类/主题) -> 标签名,跳过最宽泛的一级,取二级+主题。"""
+    names = []
+    if isinstance(cat_list, list):
+        for d in cat_list:
+            if isinstance(d, dict):
+                n = str(d.get("name") or "").strip()
+            else:
+                n = str(d or "").strip()
+            if n:
+                names.append(n)
+    if len(names) >= 2:
+        return names[1:3]
+    return names[:2]
+
 
 def _rank_item(x, show_rank=True):
     x = x or {}
@@ -673,19 +799,25 @@ def _rank_item(x, show_rank=True):
     except (TypeError, ValueError):
         rk = 0
     heat = str(x.get("primaryMetricText") or x.get("heatText") or "")
-    # 排行榜只显示名次，不显示热度；热度（新剧）只显示热度
+    try:
+        cnt = int(x.get("episodeCount") or x.get("episode_cnt") or 0)
+    except (TypeError, ValueError):
+        cnt = 0
+    cnt_str = ("全%s集" % cnt) if cnt else ""
+    # 排行榜：名次 + 全集；热度（新剧）：只显示热度，不要全集
     remarks = ("第%s名" % rk) if (show_rank and rk) else ""
     if heat and not show_rank:
         remarks = (remarks + " · " + heat) if remarks else heat
-    if not remarks:
-        tags = x.get("statusTags") or []
-        if isinstance(tags, list) and tags:
-            remarks = str(tags[0])
+    if cnt_str and show_rank:
+        remarks = (remarks + " · " + cnt_str) if remarks else cnt_str
+    # 标签放左边(vod_year),名次/热度/全集放右边(vod_remarks)
+    tags = _tag_names(x.get("tags") or x.get("statusTags") or [])
     return {
         "vod_id": sid,
         "vod_name": name,
         "vod_pic": pic,
         "vod_remarks": remarks,
+        "vod_year": " · ".join(tags),
         "vod_content": "",
     }
 
@@ -1008,10 +1140,10 @@ MEDIA_HEADERS = {"User-Agent": MEDIA_UA, "Referer": "https://novel.snssdk.com/"}
 
 _STREAM_PORT_RANGE = (10010, 10030)
 _STREAM_CHUNK = 1 << 20
-_STREAM_HEAD_PROBE = 1 << 18  # 256KB：短剧 moov 约 150KB，一次探针即可含住，省一次往返；更大 moov 仍走二次拉取
+_STREAM_HEAD_PROBE = 192 * 1024  # 192KB：短剧 moov 约 150KB，一次探针仍可含住；视频 CDN 很慢（约 30-40KB/s），少拉 64KB 省约 1.5-2 秒；更大 moov 仍走二次拉取
 _STREAM_TTL_SECONDS = 900
 _STREAM_MAX_SESSIONS = 4
-_STREAM_INFLIGHT_WAIT = 60
+_STREAM_INFLIGHT_WAIT = 30
 _STREAM_STATE: dict[str, Any] = {"port": 0, "server": None, "sessions": {}, "inflight": {}}
 _STREAM_LOCK = threading.RLock()
 
@@ -3866,7 +3998,7 @@ def _video_model(video_id: str, config: Mapping[str, Any]) -> dict[str, Any]:
     return dict(raw_model)
 _V5_MAGIC = bytes.fromhex("2d4b4fca49750d433fb5ae2c226dcc56")
 _V5_LICENSE = "646637794"
-_V5_FIELD21 = 312
+_V5_FIELD21 = 377  # 2026-12-03: video_tab 只认 377，312 回空响应（实测）
 _V5_SIGN_KEY = bytes.fromhex(
     "b23c2a470a20d105dc3f8c4438f8272ed46d6c89ffdcdedd5108698d26e9489d")
 _V5_SBOX = bytes.fromhex("53290fe9e51f316f90f74a7e034d367784ab49237cd0135cdc632c322fd3be0e2624a417ecd9151a7ff64f60730a87f9445ec6ada2f865d22b696c4188f24c0df37b75510b939f6bc2fe6883e68bc8c722181ba0bdb08c9871b50c9a16b46eea8eed20ba4b8a14e0fcf1468dbbef05a93e5a9d7dcf06898635c1fd99f5de287a80c594daaab19b6279fbd75070cb52eb2555c456e39e7839853874e2f0013ac0b64742d8ca10e4b79c955de8b843ce4ed464a6a72ed508091c92e7b3eedd1e1dd12afac321618fa3d65f9167c982f43d66a53c6a1997585b346dbf9672ff37cdbc073b2dae11453304df00815476b2a13fccdb30b957a8acafe127400248591238922563e36406d37a24100b7902a028044e218453c2a399199c9d13dc40c55ba67e502273850ebdc1a2e2188b8f2d9e3cb909b8c46a2a9f4a6dd93007eafa65b7b3a881aa908cc74f0ad76bbbb58617c37012ca05a469fd44e62eecf1e4272ce860c0ae5eadf99b20d8f0234174006f3f110d7657d01645d4eff8f71471cbfe1cb2f52648727bf3c9de55153e031b4d61757db63dbf7782eeafe9018a8891362fb14759ac32bab03b349aeb5a377c5156be4c8dfbe13a684bda39cf836697c894545fe0f2491acea9fc6252f4ff1e0fe72bd2df6e67a7f635e5bcc6d1a5dd951d89960887a18eb40c785cdb1f80ed42299333ab98cdd67f316cd54346585dccd759fb722789b08807cc0fda293f7e5e1819bb0353517020b31d3d00374952bea2c421e862040a9ec892a05b266b7a0d0cc316f483b81af39715657ffe32ad8de0c13077646035236ee5363e5f900e9a7cf850a81cd9960b6df73317226f99eaa6fff15cec34acb98246639b918ab2851466a7cdfc4ad1b52c2ae95a58d3734e47ddd5b7560193f644ef9c408b7dee39b4d6aabf4de761e3252d4c7ba3843187745d55e6a5db05d42b45caed43c0c5d0b64bfa9d94a4a9d8f2f0e1a108dcfd288fd2bc1fc7bd675412138169cb09249875ba3b68cfb11180afae104fc9789571c6dfce02413886796ae21e3c488cc21b9f423a066c2eabf98e2fdeeb5776e4f5d09a515ba58cbbab3e37b09fd4f6d9244df80512e84cd7956be301cf64f1429d58577cc241f3a2c655144f81aaf95a4e108da894b38970561ae9002619fbbac91fa922ed202bfc62cb08e0de2a7f3631435f8b47c8a3c563b4db4071ce74c46da6fa696a9e282d1e825d663b93bfd56c48dce1884bb10fccea063929f746443fd830a4232e53da21a1f2d1bdfebc3a02c10a1b8ad31d04fd616590d272ac737e98eb33af60528716bee78ec0ee8699031177277d9cff32542c67caf5f44591681335ae0e178f3409a7803db83892dde5b9b7f0c750e24aef077badd678a09b850b84ec1597e4963cb5e675df1c0d6fb618496ecd76c35c798325590c2fb27a5e")
@@ -4738,7 +4870,7 @@ def _v5n_sign(pairs, profile_b64, proc_nonce, proc_started,
         blob += _v5n_pbytes(0xF, _v5n_psint(0x1, 0x1) + _v5n_psint(0x2, 0x1) + _v5n_psint(0x3, 0x1) + _v5n_psint(0x5, 0x1))
         blob += _v5n_psint(0x11, ts)
         blob += _v5n_pstr(0x14, "none")
-        blob += _v5n_psint(0x15, 0x138)
+        blob += _v5n_psint(0x15, 0x179)  # 2026-12-03: video_tab 只认 377(0x179)，312 回空响应（实测）
         blob += _v5n_pbytes(0x17, mid)
         blob += _v5n_pstr(0x18, '{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}')
         r1 = _v5n_rdle32(rand, 0x8)
@@ -6221,16 +6353,38 @@ def _key_seed_from_model(model: Mapping[str, Any]) -> bytes:
             if result:
                 return result
     return b""
+# 全局共享会话:连接复用,省掉每次新建连接的 TLS 握手(打开/分类/详情都受益)
+_SESSION = None
+
+
+def _session():
+    global _SESSION
+    if _SESSION is None:
+        s = requests.Session()
+        s.trust_env = False
+        s.headers.update({
+            "User-Agent": UA,
+            "Accept-Language": "zh-CN,zh;q=0.9",
+            "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        })
+        try:
+            from requests.adapters import HTTPAdapter
+            ad = HTTPAdapter(pool_connections=10, pool_maxsize=20, max_retries=0)
+            s.mount("http://", ad)
+            s.mount("https://", ad)
+        except Exception:
+            pass
+        _SESSION = s
+    return _SESSION
+
+
 def _page(url):
     last_err = None
     for attempt in range(2):  # 超时 15s x 2 次：失败最长 ~30 秒，不再空转 90 秒
         try:
-            r = requests.get(
+            r = _session().get(
                 url,
                 headers={
-                    "User-Agent": UA,
-                    "Accept-Language": "zh-CN,zh;q=0.9",
-                    "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
                     "Cache-Control": "no-cache",
                 },
                 timeout=15,
@@ -6278,17 +6432,20 @@ def _item(x):
     count = vd.get("episode_cnt") or x.get("episode_cnt") or 0
     pic = str(vd.get("series_cover") or x.get("series_cover") or "")
     intro = str(vd.get("series_intro") or x.get("series_intro") or "")
+    # 标签放左边(vod_year),集数放右边(vod_remarks)
+    # 首页 homeSections 的 video_list 没有 tags,标签在 category_list 里
+    tags = _tag_names(vd.get("tags") or x.get("tags") or [])
+    if not tags:
+        tags = _tags_from_category_list(
+            vd.get("category_list") or x.get("category_list") or []
+        )
     remarks = ("全%s集" % count) if count else ""
-    if not remarks:
-        # 首页横幅没有集数，用第一个标签（如“都市爱情”）当备注，避免空白
-        tags = vd.get("tags") or x.get("tags") or []
-        if isinstance(tags, list) and tags:
-            remarks = str(tags[0])
     return {
         "vod_id": sid,
         "vod_name": name,
         "vod_pic": pic,
         "vod_remarks": remarks,
+        "vod_year": " · ".join(tags),
         "vod_content": intro,
     }
 
@@ -6303,18 +6460,12 @@ def _search_api(key: str, page: int = 1) -> dict:
     """官网搜索接口 /api/search/result（搜索页已改客户端渲染，SSR 无数据）。"""
     empty = {"searchList": [], "totalCount": 0, "totalPages": 1, "hasMore": False}
     try:
-        session = requests.Session()
-        session.trust_env = False
-        session.headers.update(
-            {
-                "User-Agent": UA,
-                "Accept": "application/json, text/plain, */*",
-                "Referer": SITE + "/",
-            }
-        )
-        # 首访拿 ttwid，缺了上游只回空列表
+        # 2026-12-03 提速：复用全局共享连接池，不再每次新建 Session；
+        # 首页预热只在缺 ttwid 时做一次（共享会话拿到后一直保留），省约 2.5 秒。
+        session = _session()
         try:
-            session.get(SITE + "/", timeout=10)
+            if not any(getattr(c, "name", "") == "ttwid" for c in session.cookies):
+                session.get(SITE + "/", timeout=10)
         except Exception:
             pass
         r = session.get(
@@ -6323,6 +6474,10 @@ def _search_api(key: str, page: int = 1) -> dict:
                 "aid": "8662",
                 "query": str(key or ""),
                 "page": str(max(1, int(page or 1))),
+            },
+            headers={
+                "Accept": "application/json, text/plain, */*",
+                "Referer": SITE + "/",
             },
             timeout=20,
         )
@@ -7781,12 +7936,26 @@ class _HongguoSpider(_BaseSpider):
                 "total": total,
                 "list": [_cat_item(x) for x in part],
             }
+        _used_route = route
         try:
             p = _hg_category_page(route, cat, page)
         except Exception:
+            _used_route = "real-drama"
             p = _hg_category_page("real-drama", cat, page)
         rows = p.get("recommendList") or []
         page_data = p.get("pagination") or {}
+        # 提速：后台预取第 2 页，往下翻时直接命中缓存
+        try:
+            _pc = int(page_data.get("totalPages") or 1)
+            if page == 1 and _pc > 1:
+                def _pre2(_r=_used_route, _c=cat):
+                    try:
+                        _hg_category_page(_r, _c, 2)
+                    except Exception:
+                        pass
+                threading.Thread(target=_pre2, daemon=True).start()
+        except Exception:
+            pass
         return {
             "page": page,
             "pagecount": int(page_data.get("totalPages") or 1),
@@ -7870,8 +8039,17 @@ class _HongguoSpider(_BaseSpider):
         except Exception:
             s = {}
             seasons = []
+        _dir_ex = None
+        _dir_self_fut = None
         if not s:
             s = _hg_sd(sid)
+            # 提速：本季选集与分季发现并行（directory 约 2-3 秒，藏在分季的 3-5 秒里）
+            try:
+                _dir_ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+                _dir_self_fut = _dir_ex.submit(_hg_dir_items, sid, 6)
+            except Exception:
+                _dir_ex = None
+                _dir_self_fut = None
             try:
                 seasons = _hg_seasons(sid, s)
             except Exception:
@@ -7901,9 +8079,17 @@ class _HongguoSpider(_BaseSpider):
                 if _x and _x not in _dir_sids:
                     _dir_sids.append(_x)
             if _dir_sids:
-                _ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(_dir_sids)))
+                if _dir_ex is None:
+                    _dir_ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(_dir_sids)))
+                _ex = _dir_ex
                 try:
-                    _fs = {_ex.submit(_hg_dir_items, _x, 6): _x for _x in _dir_sids}
+                    _fs = {}
+                    for _x in _dir_sids:
+                        # 本季选集已在分季发现时预取，直接用那个 future，不再重复请求
+                        if _x == str(sid) and _dir_self_fut is not None:
+                            _fs[_dir_self_fut] = _x
+                        else:
+                            _fs[_ex.submit(_hg_dir_items, _x, 6)] = _x
                     concurrent.futures.wait(list(_fs), timeout=7,
                                             return_when=concurrent.futures.ALL_COMPLETED)
                     for _f, _x in list(_fs.items()):
@@ -7920,7 +8106,16 @@ class _HongguoSpider(_BaseSpider):
                     try:
                         _ex.shutdown(wait=False, cancel_futures=True)
                     except Exception:
-                        _ex.shutdown(wait=False)
+                        try:
+                            _ex.shutdown(wait=False)
+                        except Exception:
+                            pass
+        except Exception:
+            pass
+        # 兜底：上面没进分支时也把预取线程池关掉
+        try:
+            if _dir_ex is not None:
+                _dir_ex.shutdown(wait=False)
         except Exception:
             pass
 
@@ -8007,6 +8202,25 @@ class _HongguoSpider(_BaseSpider):
                             _dm_remember_series(_v, sid)
             if _seen_vid:
                 _dm_series_save()
+        except Exception:
+            pass
+        # 播放预热：详情页打开时，后台先把本季前 3 集的流会话（video_tab + moov + CENC）
+        # 拉好放进缓存；点第 1/2/3 集时 playerContent 直接命中，不用再等冷启动。
+        # 3 集并行预热，不阻塞详情页返回；点第 4 集以后仍是冷启动。
+        try:
+            _pv = _dir_eps(s) or []
+            _pair = _working_device_pair() or {}
+            _wdid = str(_pair.get("device_id") or getattr(self, "device_id", "") or "")
+            _wiid = str(_pair.get("install_id") or getattr(self, "install_id", "") or "")
+            for _warm_vid in [str(_x) for _x in _pv[:3]]:
+                if not _warm_vid or not _warm_vid.isdigit():
+                    continue
+                def _warm_episode(_v=_warm_vid, _d=_wdid, _i=_wiid):
+                    try:
+                        _stream_session(_v, {"device_id": _d, "install_id": _i}, "1080")
+                    except Exception:
+                        pass
+                threading.Thread(target=_warm_episode, daemon=True).start()
         except Exception:
             pass
         return {"list": [{"vod_id": sid, "vod_name": str(s.get("series_name") or ""), "vod_pic": str(s.get("series_cover") or ""), "vod_year": "", "vod_area": "", "vod_director": "", "vod_actor": ",".join(actors), "vod_content": str(s.get("series_intro") or ""), "vod_remarks": str(s.get("episode_right_text") or ""), "vod_play_from": "$$$".join(play_from), "vod_play_url": "$$$".join(play_url)}]}
@@ -8365,11 +8579,14 @@ class _HuangjuSpider(_BaseSpider):
         score = d.get("score")
         if score:
             remark = (remark + " " if remark else "") + "★%s" % score
+        # 标签放左边(vod_year),集数/完结/评分放右边(vod_remarks)
+        tags = _tag_names(d.get("tags") or d.get("categories") or d.get("category") or [])
         return {
             "vod_id": "%s-%s" % (slug, vid),
             "vod_name": d.get("title") or "",
             "vod_pic": d.get("coverUrl") or "",
             "vod_remarks": remark.strip(),
+            "vod_year": " · ".join(tags),
         }
 
     def _list_result(self, data, page):
@@ -8549,6 +8766,13 @@ class Spider(_BaseSpider):
             pass
         try:
             self._hj.init(extend)
+        except Exception:
+            pass
+        # 提速：后台预取首页推荐，打开时直接命中缓存（每进程只跑一次）
+        try:
+            if not _HG_HOME_PREFETCHED[0]:
+                _HG_HOME_PREFETCHED[0] = True
+                threading.Thread(target=_hg_prefetch_home, daemon=True).start()
         except Exception:
             pass
 
