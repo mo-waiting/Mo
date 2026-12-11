@@ -30,7 +30,6 @@ import re
 import json
 import time
 import base64
-import requests
 import urllib.parse
 
 try:
@@ -79,8 +78,6 @@ class Spider(Spider):
 
     def __init__(self):
         super().__init__()
-        self._session = requests.Session()
-        self._session.headers.update(self.headers)
         self._play_cache = {}
         self._cache_ttl = 300   # 直链 sign 有时效，缓存 5 分钟
         self._last_req_time = 0
@@ -88,7 +85,11 @@ class Spider(Spider):
 
     # ==================== 工具方法 ====================
     def _log(self, msg):
-        print("[%s] %s" % (self.name, msg))
+        line = "[%s] %s" % (self.name, msg)
+        try:
+            self.log(line)
+        except Exception:
+            print(line)
 
     def _clean_html(self, text):
         if not text:
@@ -106,16 +107,30 @@ class Spider(Spider):
         self._last_req_time = time.time()
 
     def _get(self, url, max_retry=3, timeout=15, params=None):
+        """通过 Yingxia/CatVod 的 fetch 网络适配器请求站点。"""
         for attempt in range(max_retry):
             try:
                 self._apply_req_delay()
-                resp = self._session.get(url, headers=self.headers, timeout=timeout, params=params)
-                # 偶发 JS 挑战：403 且内容极短，重试
-                if resp.status_code == 403 and len(resp.text) < 500:
-                    self._log("403 挑战，重试 %s (%s/%s)" % (url, attempt + 1, max_retry))
+                resp = self.fetch(
+                    url,
+                    params=params,
+                    headers=self.headers,
+                    timeout=timeout,
+                    allow_redirects=True,
+                )
+                status = getattr(resp, "status_code", 200)
+                body = getattr(resp, "text", "") or ""
+                if status in (403, 429) or status >= 500:
+                    self._log("HTTP %s，重试 %s (%s/%s)，响应长度=%s" % (
+                        status, url, attempt + 1, max_retry, len(body)
+                    ))
                     if attempt < max_retry - 1:
                         time.sleep(0.8 + attempt)
                         continue
+                    return None
+                if status >= 400:
+                    self._log("HTTP %s: %s" % (status, url))
+                    return None
                 return resp
             except Exception as e:
                 self._log("请求失败 %s (%s/%s): %s" % (url, attempt + 1, max_retry, e))
@@ -125,28 +140,92 @@ class Spider(Spider):
 
     # ==================== 列表解析 ====================
     def _parse_list(self, html):
+        """解析 conch 卡片；不依赖 HTML 属性排列顺序。"""
         videos = []
         if not html:
             return videos
-        # 卡片：a.hl-item-thumb[href=/anime/{id}.html][title=]，备注在同级 .hl-pic-text
-        for m in re.finditer(
-                r'<a[^>]*class="[^"]*hl-item-thumb[^"]*"[^>]*href="(/anime/(\d+)\.html)"[^>]*title="([^"]*)"[^>]*>(.*?)</a>',
-                html, re.DOTALL):
-            _, vid, title, inner = m.groups()
-            pic = ""
-            pm = re.search(r'data-original="([^"]+)"', m.group(0))
-            if pm:
-                pic = pm.group(1)
-            remarks = ""
-            rm = re.search(r'class="[^"]*remarks[^"]*"[^>]*>([^<]*)<', inner)
-            if rm:
-                remarks = rm.group(1).strip()
+
+        try:
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(html, "html.parser")
+            seen = set()
+            for a in soup.select("a.hl-item-thumb[href]"):
+                href = str(a.get("href") or "").strip()
+                hm = re.search(r"(?:^|/)anime/(\d+)\.html(?:[?#].*)?$", href)
+                if not hm:
+                    continue
+                vid = hm.group(1)
+                if vid in seen:
+                    continue
+
+                img = a.find("img")
+                title = str(a.get("title") or "").strip()
+                if not title and img:
+                    title = str(img.get("alt") or img.get("title") or "").strip()
+                if not title:
+                    title = a.get_text(" ", strip=True)
+                title = self._clean_html(title)
+                if not title:
+                    continue
+
+                pic = ""
+                if img:
+                    pic = (img.get("data-original") or img.get("data-src") or img.get("src") or "").strip()
+                if not pic:
+                    pic = (a.get("data-original") or a.get("data-src") or "").strip()
+                if pic:
+                    pic = urllib.parse.urljoin(self.base_url + "/", pic)
+
+                # 备注位于卡片的相邻区域；列表可用性不依赖备注字段。
+                # 不向上搜索整个列表容器，避免误取到上一张卡片的备注。
+                remarks = ""
+
+                videos.append({
+                    "vod_id": vid,
+                    "vod_name": title,
+                    "vod_pic": pic,
+                    "vod_remarks": self._clean_html(remarks),
+                })
+                seen.add(vid)
+            if videos:
+                return videos
+        except Exception as e:
+            self._log("BeautifulSoup 列表解析失败，使用兼容解析: %s" % e)
+
+        # BeautifulSoup 未命中时的兼容解析：先切分标签，再独立读取各属性。
+        seen = set()
+        for m in re.finditer(r'<a\b([^>]*)>(.*?)</a\s*>', html, re.I | re.S):
+            attrs, inner = m.groups()
+            cm = re.search(r"(?:^|\s)class\s*=\s*(['\"])(.*?)\1", attrs, re.I | re.S)
+            if not cm or "hl-item-thumb" not in cm.group(2).split():
+                continue
+            hm = re.search(r"(?:^|\s)href\s*=\s*(['\"])(.*?)\1", attrs, re.I | re.S)
+            if not hm:
+                continue
+            link = urllib.parse.urljoin(self.base_url + "/", hm.group(2).strip())
+            path = urllib.parse.urlparse(link).path
+            im = re.search(r"/anime/(\d+)\.html$", path)
+            if not im:
+                continue
+            vid = im.group(1)
+            if vid in seen:
+                continue
+            tm = re.search(r"(?:^|\s)title\s*=\s*(['\"])(.*?)\1", attrs, re.I | re.S)
+            title = tm.group(2).strip() if tm else ""
+            if not title:
+                am = re.search(r"(?:^|\s)alt\s*=\s*(['\"])(.*?)\1", inner, re.I | re.S)
+                title = am.group(2).strip() if am else self._clean_html(inner)
+            if not title:
+                continue
+            pm = re.search(r"(?:data-original|data-src|src)\s*=\s*(['\"])(.*?)\1", inner, re.I | re.S)
+            pic = urllib.parse.urljoin(self.base_url + "/", pm.group(2).strip()) if pm else ""
             videos.append({
                 "vod_id": vid,
-                "vod_name": title.strip(),
+                "vod_name": self._clean_html(title),
                 "vod_pic": pic,
-                "vod_remarks": remarks,
+                "vod_remarks": "",
             })
+            seen.add(vid)
         return videos
 
     # ==================== TVBox 核心方法 ====================
@@ -163,8 +242,13 @@ class Spider(Spider):
 
     def homeVideoContent(self):
         try:
-            html = self._get(self.base_url)
-            videos = self._parse_list(html.text if html else "")
+            resp = self._get(self.base_url)
+            html = resp.text if resp else ""
+            self._log("首页响应：HTTP=%s，HTML长度=%s" % (
+                getattr(resp, "status_code", "失败") if resp else "失败", len(html)
+            ))
+            videos = self._parse_list(html)
+            self._log("首页解析到作品：%s" % len(videos))
             seen = set()
             out = []
             for v in videos:
@@ -188,7 +272,11 @@ class Spider(Spider):
             self._log("分类请求: tid=%s pg=%s" % (tid, pg))
             resp = self._get(url)
             html = resp.text if resp else ""
+            self._log("分类响应：HTTP=%s，HTML长度=%s" % (
+                getattr(resp, "status_code", "失败") if resp else "失败", len(html)
+            ))
             videos = self._parse_list(html)
+            self._log("分类解析到作品：%s" % len(videos))
             # 从分页链接推断总页数
             pagecount = pg
             pages = [int(x) for x in re.findall(r'/type/%s/page/(\d+)\.html' % tid, html)]
