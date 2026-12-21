@@ -20,13 +20,17 @@ REQUIRED_FIELDS = ("bookSourceUrl", "bookSourceName")
 
 
 def load_sources() -> tuple[list[dict[str, Any]], int]:
-    if not SOURCE_DIR.is_dir():
-        raise SystemExit(f"找不到书源目录：{SOURCE_DIR.relative_to(ROOT)}")
+    # Git does not track empty directories. If the final source file is deleted,
+    # SOURCE_DIR will therefore be absent after checkout; treat that as an empty
+    # source set and publish [] rather than leaving a stale aggregate behind.
+    files = (
+        sorted(path for path in SOURCE_DIR.rglob("*.json") if path.is_file())
+        if SOURCE_DIR.is_dir()
+        else []
+    )
 
-    files = sorted(path for path in SOURCE_DIR.rglob("*.json") if path.is_file())
-    if not files:
-        raise SystemExit(f"目录中没有 JSON 书源：{SOURCE_DIR.relative_to(ROOT)}")
-
+    # An empty or absent source directory is valid: generate [] so deleting the
+    # last individual source also clears the published aggregate.
     merged: list[dict[str, Any]] = []
     seen_urls: dict[str, Path] = {}
 
