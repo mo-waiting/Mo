@@ -1,7 +1,7 @@
 {
   "bookSourceName": "书音FM",
   "bookSourceUrl": "https://m.shuyinfm.com",
-  "bookSourceGroup": "书音FM",
+  "bookSourceGroup": "有声书",
   "bookSourceType": 1,
   "enabled": true,
   "enabledExplore": true,
