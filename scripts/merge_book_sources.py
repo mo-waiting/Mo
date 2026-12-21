@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """Merge independent Yingxia/Legado book-source JSON files.
 
-Input:  <repo>/Yingxia/小说/**/*.json
-Output: <repo>/Yingxia/novel-sources.json
+Input:  <repo>/小说/**/*.json
+Output: <repo>/novel-sources.json
 The output is outside the input directory, so it can never be re-merged as a source.
 """
 
@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_DIR = ROOT / "Yingxia" / "小说"
-OUTPUT_FILE = ROOT / "Yingxia" / "novel-sources.json"
+SOURCE_DIR = ROOT / "小说"
+OUTPUT_FILE = ROOT / "novel-sources.json"
 REQUIRED_FIELDS = ("bookSourceUrl", "bookSourceName")
 
 
