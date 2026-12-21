@@ -1,0 +1,49 @@
+{
+  "bookSourceName": "书音FM",
+  "bookSourceUrl": "https://m.shuyinfm.com",
+  "bookSourceGroup": "有声书",
+  "bookSourceType": 1,
+  "enabled": true,
+  "enabledExplore": true,
+  "enabledSearch": true,
+  "enabledCookieJar": true,
+  "bookUrlPattern": "^https?://m\\.shuyinfm\\.com/album-\\d+-\\d+\\.html$",
+  "exploreUrl": "[{\"title\":\"有声小说\",\"url\":\"https://m.shuyinfm.com/ecmsapi/index.php?act=list&mod=movie&classid=28&page=searchPage&pagesize=20&sort=onclick%20desc\"},{\"title\":\"广播剧\",\"url\":\"https://m.shuyinfm.com/ecmsapi/index.php?act=list&mod=movie&classid=29&page=searchPage&pagesize=20&sort=onclick%20desc\"},{\"title\":\"评书\",\"url\":\"https://m.shuyinfm.com/ecmsapi/index.php?act=list&mod=movie&classid=30&page=searchPage&pagesize=20&sort=onclick%20desc\"},{\"title\":\"百家讲坛\",\"url\":\"https://m.shuyinfm.com/ecmsapi/index.php?act=list&mod=movie&classid=31&page=searchPage&pagesize=20&sort=onclick%20desc\"}]",
+  "searchUrl": "https://m.shuyinfm.com/ecmsapi/index.php?act=list&mod=movie&classid=0&page=searchPage&pagesize=10&sort=onclick%20desc&keyword=searchKey",
+  "ruleSearch": {
+    "bookList": "$.data.list",
+    "name": "title",
+    "author": "@js:(result.player || result.playadmin || '')",
+    "coverUrl": "titlepic",
+    "intro": "moviesay",
+    "kind": "@js:(result.firstclassname || result.classname || '')",
+    "bookUrl": "@js:(function(){\n  var id = result && result.id, cid = result && result.classid;\n  if (id == null || cid == null) return '';\n  return 'https://m.shuyinfm.com/album-' + String(cid) + '-' + String(id) + '.html';\n})()",
+    "lastChapter": "firsttitle"
+  },
+  "ruleExplore": {
+    "bookList": "@js:(function(){\n  function parse(raw) {\n    var j; try { j = JSON.parse(String(raw == null ? '' : raw)); } catch(e) { return []; }\n    var d = j && j.data != null ? j.data : j;\n    if (Array.isArray(d)) return d;\n    if (d && Array.isArray(d.list)) return d.list;\n    if (d && Array.isArray(d.movielist)) return d.movielist;\n    if (d && Array.isArray(d.moielist)) return d.moielist;\n    if (d && d.data && Array.isArray(d.data.list)) return d.data.list;\n    return [];\n  }\n  var direct = parse(result);\n  if (direct.length) return direct;\n\n  // The four visible channels are parent categories. Their sonclass IDs are taken from\n  // the site's homepage RSC data; if the parent list endpoint does not aggregate children,\n  // query the actual leaf class IDs and merge their results.\n  var m = /[?&]classid=(\\d+)/.exec(String(baseUrl || ''));\n  var parent = m ? m[1] : '';\n  var children = {\n    '28':[1,2,5,7,8,16,33,36,38,39,40,41,56,58,60,63,92],\n    '29':[10,12,51,54],\n    '30':[42,43,44,45,46,47,48,49,50,53,55,57,62,65,105]\n  };\n  var ids = children[parent] || [];\n  if (!ids.length) return [];\n  var pm = /[?&]page=(\\d+)/.exec(String(baseUrl || ''));\n  var pageNo = pm ? Number(pm[1]) : 1;\n  var merged = [], seen = {};\n  for (var i = 0; i < ids.length; i++) {\n    var u = 'https://m.shuyinfm.com/ecmsapi/index.php?act=list&mod=movie&classid=' + ids[i] + '&page=' + pageNo + '&pagesize=6&sort=onclick%20desc';\n    var rows = parse(java.ajax(u));\n    for (var k = 0; k < rows.length; k++) {\n      var item = rows[k], id = String(item && item.id || '');\n      if (!id || seen[id]) continue;\n      seen[id] = true;\n      merged.push(item);\n    }\n  }\n  merged.sort(function(a,b){\n    var ta = Number(a.onclick) || Date.parse(String(a.newstime || '').replace(/-/g,'/')) || 0;\n    var tb = Number(b.onclick) || Date.parse(String(b.newstime || '').replace(/-/g,'/')) || 0;\n    return tb - ta;\n  });\n  return merged.slice(0,40);\n})()",
+    "name": "title",
+    "author": "@js:(result.player || result.playadmin || '')",
+    "coverUrl": "titlepic",
+    "intro": "moviesay",
+    "kind": "@js:(result.firstclassname || result.classname || '')",
+    "bookUrl": "@js:(function(){\n  var id = result && result.id, cid = result && result.classid;\n  if (id == null || cid == null) return '';\n  return 'https://m.shuyinfm.com/album-' + String(cid) + '-' + String(id) + '.html';\n})()",
+    "lastChapter": "firsttitle"
+  },
+  "ruleBookInfo": {
+    "tocUrl": "@js:(function(){\n  var m = String(book && book.bookUrl || '').match(/album-(\\d+)-(\\d+)\\.html/);\n  if (!m) return String(book && book.bookUrl || '');\n  var cid = m[1], id = m[2], route = cid + '-' + id + '-1.html';\n  var tree = ['', {children:['audio', {children:[['params', route, 'd', null], {children:['__PAGE__', {}]}, null, 'refetch']}]}];\n  var headers = {\n    'Accept':'*/*',\n    'RSC':'1',\n    'Next-Router-State-Tree':encodeURIComponent(JSON.stringify(tree)),\n    'Next-Url':'/work/' + id,\n    'Referer':'https://m.shuyinfm.com/album-' + cid + '-' + id + '.html'\n  };\n  return 'https://m.shuyinfm.com/audio/' + route + '?_rsc=b96ga,' + JSON.stringify({headers:headers});\n})()"
+  },
+  "ruleToc": {
+    "chapterList": "@js:(function(){\n  function readBalanced(text, start, open, close) {\n    var depth = 0, inString = false, escaped = false;\n    for (var i = start; i < text.length; i++) {\n      var c = text.charAt(i);\n      if (inString) {\n        if (escaped) escaped = false;\n        else if (c === '\\\\') escaped = true;\n        else if (c === '\"') inString = false;\n        continue;\n      }\n      if (c === '\"') inString = true;\n      else if (c === open) depth++;\n      else if (c === close) { depth--; if (depth === 0) return text.slice(start, i + 1); }\n    }\n    return '';\n  }\n  function arrayFor(text, key) {\n    var token = '\"' + key + '\"', pos = 0;\n    while ((pos = text.indexOf(token, pos)) >= 0) {\n      var colon = text.indexOf(':', pos + token.length);\n      if (colon < 0) break;\n      var start = colon + 1;\n      while (/\\s/.test(text.charAt(start))) start++;\n      if (text.charAt(start) === '[') {\n        var raw = readBalanced(text, start, '[', ']');\n        if (raw) { try { var v = JSON.parse(raw); if (Array.isArray(v)) return v; } catch(e) {} }\n      }\n      pos += token.length;\n    }\n    return [];\n  }\n  var text = String(result == null ? '' : result);\n  var rows = arrayFor(text, 'chapters');\n  if (!rows.length) {\n    // Full HTML document: decode Next.js Flight payloads from self.__next_f.push([1, \"...\"]).\n    var re = /self\\.__next_f\\.push\\(\\s*\\[\\s*1\\s*,\\s*(\"(?:\\\\.|[^\"\\\\])*\")\\s*\\]\\s*\\)/g;\n    var joined = '', hit;\n    while ((hit = re.exec(text)) !== null) { try { joined += JSON.parse(hit[1]) + '\\n'; } catch(e) {} }\n    if (joined) rows = arrayFor(joined, 'chapters');\n    if (!rows.length && joined) rows = arrayFor(joined, 'movielist');\n  }\n  if (!rows.length) rows = arrayFor(text, 'movielist');\n  var out = [];\n  for (var n = 0; n < rows.length; n++) {\n    var c = rows[n];\n    if (!c || c.id == null || !c.title) continue;\n    out.push({id:String(c.id), title:String(c.title), control:String(c.control || '0'), level:String(c.level || '0'), ofen:String(c.ofen || '0'), _pageIndex:n});\n  }\n  return out;\n})()",
+    "chapterName": "title",
+    "chapterUrl": "@js:(function(){\n  var m = String(book && book.bookUrl || '').match(/album-(\\d+)-(\\d+)\\.html/);\n  if (!m || !result || result.id == null) return '';\n  var cid = m[1], id = m[2], chapterId = String(result.id);\n  var pageNo = Math.max(1, Number(result._pageIndex) || 1);\n  var ref = 'https://m.shuyinfm.com/audio/' + cid + '-' + id + '-' + pageNo + '.html';\n  var api = 'https://m.shuyinfm.com/api/ecms/series?id=' + id + '&movieId=' + encodeURIComponent(chapterId) + '&lineIndex=-1';\n  return api + ',' + JSON.stringify({headers:{'Accept':'application/json','Referer':ref}});\n})()"
+  },
+  "ruleContent": {
+    "content": "@js:(function(){\n  var j;\n  try { j = JSON.parse(String(result == null ? '' : result)); } catch(e) { return ''; }\n  if (!j || j.success !== true || !j.data || !j.data.seriesUrl) return '';\n\n  // 书音 FM 返回的是 api.aikeu.com 中转 URL。先请求 1 字节，\n  // 让 Yingxia 自己跟随 302，拿到酷我 CDN 的临时 MP3 直链。\n  // 浏览器的 same-origin referrer policy 对跨域 aikeu 请求不发送 Referer，故此处不伪造 Referer。\n  var seriesUrl = String(j.data.seriesUrl);\n  var finalUrl = '';\n  try {\n    var probe = java.get(seriesUrl, {\n      'Accept': '*/*',\n      'Accept-Encoding': 'identity',\n      'Range': 'bytes=0-0'\n    });\n    var code = Number(probe && probe.statusCode ? probe.statusCode() : 0);\n    var resolved = String(probe && probe.url ? probe.url() : '');\n    if (code >= 200 && code < 300 && /^https?:\\/\\//i.test(resolved) && /\\.mp3(?:[?#]|$)/i.test(resolved)) {\n      finalUrl = resolved;\n    }\n  } catch(e) {\n    try { java.log('书音FM MP3 重定向解析失败，回退中转 URL：' + String(e)); } catch(ignore) {}\n  }\n\n  var target = finalUrl || seriesUrl;\n  return target + ',' + JSON.stringify({headers:{'Accept':'*/*','Accept-Encoding':'identity'}});\n})()"
+  },
+  "weight": 0,
+  "customOrder": 0,
+  "lastUpdateTime": 0,
+  "respondTime": 180000,
+  "bookSourceComment": "v3.3：根据用户实测，/api/search/ecms 对三体返回 HTTP 500；改用已实测可用的 ECMS 列表接口 act=list，使用 keyword=searchKey 搜索。用户验证 keyword=三体 返回 HTTP 200、code=1、total=12、data.list 10 条。播放、章节 RSC 与动态音频解析沿用 v3.1/v3.2 已实机可播放的规则。"
+}
