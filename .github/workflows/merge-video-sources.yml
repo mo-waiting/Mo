@@ -1,0 +1,48 @@
+name: Build video source bundle
+
+on:
+  push:
+    paths:
+      - "影视/**"
+      - "scripts/merge_video_sources.py"
+      - ".github/workflows/merge-video-sources.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: merge-video-sources-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Validate and build video source bundle
+        run: |
+          python -m py_compile scripts/merge_video_sources.py
+          python scripts/merge_video_sources.py
+
+      - name: Commit generated bundle when changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- video-sources.json
+          if git diff --cached --quiet -- video-sources.json; then
+            echo "Video bundle is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: rebuild video source bundle"
+          git push

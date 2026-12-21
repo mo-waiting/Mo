@@ -1,19 +1,19 @@
-name: Build Yingxia novel source bundle
+name: Build novel source bundle
 
 on:
   push:
     paths:
-      - 'Yingxia/小说/*.json'
-      - 'Yingxia/小说/**/*.json'
-      - 'scripts/merge_book_sources.py'
-      - '.github/workflows/merge-book-sources.yml'
+      - "小说/**/*.json"
+      - "小说/*.json"
+      - "scripts/merge_book_sources.py"
+      - ".github/workflows/merge-book-sources.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: merge-yingxia-novel-sources-${{ github.ref }}
+  group: merge-novel-sources-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,9 +27,9 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
+          python-version: "3.13"
 
-      - name: Validate and merge individual book sources
+      - name: Validate and merge individual novel sources
         run: |
           python -m py_compile scripts/merge_book_sources.py
           python scripts/merge_book_sources.py
@@ -38,16 +38,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
-          # Stage first: git diff without --cached does not see a newly-created file.
-          git add -- 'Yingxia/novel-sources.json'
-
-          if git diff --cached --quiet -- 'Yingxia/novel-sources.json'; then
-            echo 'Merged bundle is already up to date.'
+          git add -- novel-sources.json
+          if git diff --cached --quiet -- novel-sources.json; then
+            echo "Novel bundle is already up to date."
             exit 0
           fi
-
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'chore: rebuild Yingxia novel source bundle'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: rebuild novel source bundle"
           git push
