@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Merge independent Yingxia/Legado book-source JSON files.
@@ -17,6 +18,23 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "小说"
 OUTPUT_FILE = ROOT / "novel-sources.json"
 REQUIRED_FIELDS = ("bookSourceUrl", "bookSourceName")
+
+# 书源分组优先级：数字越小，排列越靠前
+GROUP_ORDER = {
+    "有声书": 0,
+    "小说": 1,
+}
+
+
+def sort_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """按 bookSourceGroup 排序，同组内保持原始读取顺序。"""
+    return sorted(
+        sources,
+        key=lambda source: GROUP_ORDER.get(
+            str(source.get("bookSourceGroup", "")).strip(),
+            2,  # 未分组或其他分组放在最后
+        ),
+    )
 
 
 def load_sources() -> tuple[list[dict[str, Any]], int]:
@@ -76,6 +94,9 @@ def load_sources() -> tuple[list[dict[str, Any]], int]:
             seen_urls[source_url] = file_path
             merged.append(source)
 
+    # 合并完成后，按有声书、小说的顺序排列
+    merged = sort_sources(merged)
+
     return merged, len(files)
 
 
@@ -90,9 +111,15 @@ def main() -> None:
     print(f"扫描目录：{SOURCE_DIR.relative_to(ROOT)}")
     print(f"读取 JSON 文件：{file_count}")
     print(f"合并书源数量：{len(sources)}")
+    print("书源分组排序：有声书 → 小说 → 其他")
     print(f"生成文件：{OUTPUT_FILE.relative_to(ROOT)}")
+
     for source in sources:
-        print(f" - {source['bookSourceName']} ({source['bookSourceUrl']})")
+        group = str(source.get("bookSourceGroup", "")).strip() or "未分组"
+        print(
+            f" - [{group}] {source['bookSourceName']} "
+            f"({source['bookSourceUrl']})"
+        )
 
 
 if __name__ == "__main__":
