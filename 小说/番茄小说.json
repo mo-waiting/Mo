@@ -63,6 +63,5 @@
     },
     "searchUrl": "@js:\nfqUse(java, source, cache);\n(function() {\n  var text = String(key == null ? '' : key);\n  var m = text.match(/^\\+(\\d+)(.*)$/);\n  var kw = text;\n  if (m && m[1].length > 3) {\n    return fqHost() + '/detail?book_id=' + m[1];\n  }\n  if (m && m[1] === '3') kw = m[2];\n  kw = String(kw || '').replace(/^\\s+|\\s+$/g, '');\n  if (kw === '') kw = '系统';\n  return fqHost() + '/search?query=' + fqEncode(kw) + '&offset=' + (page - 1) * 10 + '&tab_type=3';\n})();\n",
     "weight": 0,
-    "bookSourceGroup": ""
   }
 ]
