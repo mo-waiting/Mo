@@ -104,6 +104,54 @@
     "bookSourceComment": "由听友听书(1).py转换。保留 category/search/album/chapters/play API 结构；bookSourceType=1。有声书章节播放使用 play API 的 chapter_idx（不是章节 id）。"
   },
   {
+    "bookSourceName": "悦听吧",
+    "bookSourceUrl": "http://www.yuetingba.cn/",
+    "bookSourceGroup": "有声书",
+    "bookSourceType": 1,
+    "enabled": true,
+    "enabledExplore": true,
+    "enabledCookieJar": false,
+    "header": "{\"User-Agent\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36\",\"Referer\":\"http://www.yuetingba.cn/\"}",
+    "exploreUrl": "玄幻::http://www.yuetingba.cn/book/1/{{page}}\n都市::http://www.yuetingba.cn/book/4/{{page}}\n历史::http://www.yuetingba.cn/book/2/{{page}}\n名著::http://www.yuetingba.cn/book/6/{{page}}\n女频::http://www.yuetingba.cn/book/7/{{page}}\n科幻::http://www.yuetingba.cn/book/5/{{page}}\n武侠::http://www.yuetingba.cn/book/3/{{page}}\n评书::http://www.yuetingba.cn/book/a/{{page}}\n社科::http://www.yuetingba.cn/book/8/{{page}}",
+    "searchUrl": "http://www.yuetingba.cn/search?name={{key}}&type=1&pageIndex={{page}}",
+    "ruleSearch": {
+      "bookList": "@css:.section-box-list-item",
+      "name": "@css:.box-list-item-text-title a@text",
+      "author": "@css:.box-list-item-text-autspeaker a[href*='type=2']@text",
+      "intro": "@css:.box-list-item-text-intro@text",
+      "coverUrl": "@css:.box-list-item-img img@src",
+      "bookUrl": "@css:.box-list-item-text-title a@href"
+    },
+    "ruleExplore": {
+      "bookList": "@css:.section-box-list-item",
+      "name": "@css:.box-list-item-text-title a@text",
+      "author": "@css:.box-list-item-text-autspeaker a[href*='type=2']@text",
+      "intro": "@css:.box-list-item-text-intro@text",
+      "coverUrl": "@css:.box-list-item-img img@src",
+      "bookUrl": "@css:.box-list-item-text-title a@href"
+    },
+    "ruleBookInfo": {
+      "name": "@css:h1.book-detail-title@text",
+      "author": "@css:.books-detail-detail .text-desc a[href*='type=2']@text",
+      "kind": "@css:.books-detail-detail .text-desc .col-md-6:nth-child(2) .text-desc-content@text",
+      "coverUrl": "@css:.books-detail-img img@src",
+      "intro": "@css:.books-detail .col-md-12.text-desc-content@text",
+      "tocUrl": "{{book.bookUrl}}"
+    },
+    "ruleToc": {
+      "chapterList": "@css:.ting-list-content-item",
+      "chapterName": "@css:.col-md-10 a@text",
+      "chapterUrl": "@css:.col-md-10 a@href",
+      "nextTocUrl": "@css:.ting-list .nav-tabs li.active + li a@href"
+    },
+    "ruleContent": {
+      "content": "<js>\nvar html = String(result || \"\");\nvar episodeUrl = String(chapter && chapter.url || \"\");\nvar tingId = \"\";\nvar idMatch = /\\bdata-ting-id\\s*=\\s*[\"']([^\"']+)[\"']/i.exec(html);\nif (idMatch) tingId = idMatch[1];\n\nif (!tingId) {\n    var urlMatch = /\\/book\\/ting\\/([0-9a-f-]{20,})/i.exec(episodeUrl);\n    if (urlMatch) tingId = urlMatch[1];\n}\nif (!tingId) {\n    throw new Error(\"悦听吧：未能从单集页取得 data-ting-id\");\n}\n\nif (!episodeUrl || !/^https?:\\/\\//i.test(episodeUrl)) {\n    episodeUrl = \"http://www.yuetingba.cn/book/ting/\" + tingId;\n}\n\nvar apiUrl = \"http://www.yuetingba.cn/api/app/docs-listen/\" +\n    encodeURIComponent(tingId) + \"/audio-url\";\nvar audioUrl = \"\";\n\ntry {\n    var headers = JSON.stringify({\n        \"Referer\": episodeUrl,\n        \"Accept\": \"*/*\",\n        \"User-Agent\": \"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1\"\n    });\n    var response = java.connect(apiUrl, headers);\n    var body = String(response.body() || \"\").trim();\n\n    if (/^https?:\\/\\/\\S+\\.mp3(?:\\?\\S*)?$/i.test(body)) {\n        audioUrl = body;\n    } else {\n        try {\n            var obj = JSON.parse(body);\n            var candidate = obj.url || obj.audioUrl || obj.audio_url ||\n                obj.playUrl || obj.play_url ||\n                (obj.data && (obj.data.url || obj.data.audioUrl || obj.data.audio_url)) || \"\";\n            candidate = String(candidate || \"\").trim();\n            if (/^https?:\\/\\/\\S+\\.mp3(?:\\?\\S*)?$/i.test(candidate)) {\n                audioUrl = candidate;\n            }\n        } catch (ignore) {}\n    }\n} catch (e) {\n    throw new Error(\"悦听吧音频地址接口请求失败：\" + String(e));\n}\n\nif (!audioUrl) {\n    throw new Error(\"悦听吧音频地址接口未返回 MP3：\" + apiUrl);\n}\naudioUrl;\n</js>"
+    },
+    "weight": 0,
+    "concurrentRate": "1/1000",
+    "bookSourceComment": "按 2026-12-23 用户提供的实际 HAR 修正播放：当前单集页 /book/ting/{tingId} 有 <audio id=\"tingAudio\"> 元素，但 HTML 中没有 src；页面的 #tpCard 带 data-ting-id。网页播放器实际 GET /api/app/docs-listen/{tingId}/audio-url，响应 text/plain 返回带 token/expire 的 MP3 URL。本源从章节页 HTML 提取 data-ting-id，通过 Legado <js> + java.connect 请求该 API，并将响应中的 MP3 URL 交给有声书播放器。HAR 还确认 MP3 服务器返回 206 Partial Content / audio/mpeg，支持 Range 请求。POST /plays/create 属于播放记录上报，不是获取音频地址的必要步骤，未纳入播放规则。不再从 audio#tingAudio 读取 src，因为初始页面该元素无 src。"
+  },
+  {
     "bookSourceName": "69书吧",
     "bookSourceUrl": "https://www.69shuba.com",
     "bookSourceGroup": "小说",
