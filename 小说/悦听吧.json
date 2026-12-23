@@ -44,5 +44,5 @@
   },
   "weight": 0,
   "concurrentRate": "1/1000",
-  "bookSourceComment": "按 2026-12-23 用户提供的实际 HAR 修正播放：当前单集页 /book/ting/{tingId} 有 <audio id=\"tingAudio\"> 元素，但 HTML 中没有 src；页面的 #tpCard 带 data-ting-id。网页播放器实际 GET /api/app/docs-listen/{tingId}/audio-url，响应 text/plain 返回带 token/expire 的 MP3 URL。本源从章节页 HTML 提取 data-ting-id，通过 Legado <js> + java.connect 请求该 API，并将响应中的 MP3 URL 交给有声书播放器。HAR 还确认 MP3 服务器返回 206 Partial Content / audio/mpeg，支持 Range 请求。POST /plays/create 属于播放记录上报，不是获取音频地址的必要步骤，未纳入播放规则。不再从 audio#tingAudio 读取 src，因为初始页面该元素无 src。"
+  "bookSourceComment": "按提供的实际 HAR 修正播放：当前单集页 /book/ting/{tingId} 有 <audio id=\"tingAudio\"> 元素，但 HTML 中没有 src；页面的 #tpCard 带 data-ting-id。网页播放器实际 GET /api/app/docs-listen/{tingId}/audio-url，响应 text/plain 返回带 token/expire 的 MP3 URL。本源从章节页 HTML 提取 data-ting-id，通过 Legado <js> + java.connect 请求该 API，并将响应中的 MP3 URL 交给有声书播放器。HAR 还确认 MP3 服务器返回 206 Partial Content / audio/mpeg，支持 Range 请求。POST /plays/create 属于播放记录上报，不是获取音频地址的必要步骤，未纳入播放规则。不再从 audio#tingAudio 读取 src，因为初始页面该元素无 src。"
 }
