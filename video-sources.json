@@ -1,0 +1,130 @@
+{
+  "sites": [
+    {
+      "key": "auto_569f3b5ad5",
+      "name": "共和国动漫",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E5%85%B1%E5%92%8C%E5%9B%BD%E5%8A%A8%E6%BC%AB.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_3bb7b9e9fd",
+      "name": "动漫巴士",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E5%8A%A8%E6%BC%AB%E5%B7%B4%E5%A3%AB.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_e0dc34e4f7",
+      "name": "咕噜电影",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E5%92%95%E5%99%9C.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_3b53d2bc89",
+      "name": "咸鱼影视",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E5%92%B8%E9%B1%BC.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_4c3a6e6a02",
+      "name": "大师兄",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E5%A4%A7%E5%B8%88%E5%85%84.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_683371fdba",
+      "name": "月之祠",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E6%9C%88%E4%B9%8B%E7%A5%A0.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_5ecc8d816d",
+      "name": "橘汁",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E6%A9%98%E6%B1%81.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_1701585ea2",
+      "name": "河豚",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E6%B2%B3%E8%B1%9A.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_4faa2e3ca6",
+      "name": "爱看机器人",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E7%88%B1%E7%9C%8B%E6%9C%BA%E5%99%A8%E4%BA%BA.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_82a8a36990",
+      "name": "瓜子影视",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E7%93%9C%E5%AD%90.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_5273298b2e",
+      "name": "电影人生",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E7%94%B5%E5%BD%B1%E4%BA%BA%E7%94%9F.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_9925140227",
+      "name": "茶杯狐",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E8%8C%B6%E6%9D%AF%E7%8B%90.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_6ef81692a4",
+      "name": "金牌影院",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E9%87%91%E7%89%8C%E5%BD%B1%E9%99%A2.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "auto_056a334604",
+      "name": "韩小圈",
+      "type": 3,
+      "api": "https://githubproxy.cc/https://raw.githubusercontent.com/mo-waiting/Mo/refs/heads/main/%E5%BD%B1%E8%A7%86/%E9%9F%A9%E5%B0%8F%E5%9C%88.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    }
+  ]
+}
