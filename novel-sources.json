@@ -214,57 +214,6 @@
     "loginCheckJs": "var body = \"\";\ntry {\n  body = String(result && typeof result.body === \"function\" ? result.body() : result || \"\");\n} catch (e) {}\nif (/Just a moment|Verify you are human|Checking your browser|cf-challenge|challenge-platform|cf-turnstile|Attention Required!.*Cloudflare/i.test(body)) {\n  throw \"69书吧需要Cloudflare人机验证。请打开此书源的登录页面，在内置浏览器中完成人机验证（如出现）和账号登录，点击完成/返回保存Cookie，然后重试。\";\n}\nresult;"
   },
   {
-    "bookSourceComment": "爱下电子书。包含13个小说分类；目录通过 POST /novel/html 获取；正文自动处理 __cn_v Cookie 校验并提取章节段落。",
-    "bookSourceGroup": "小说",
-    "bookSourceName": "爱下电子书",
-    "bookSourceType": 0,
-    "bookSourceUrl": "https://ixdzs8.com",
-    "enabled": true,
-    "enabledCookieJar": true,
-    "enabledExplore": true,
-    "exploreUrl": "玄幻奇幻::/sort/1/index-0-0-0-{{page}}.html&&修真仙侠::/sort/2/index-0-0-0-{{page}}.html&&都市生活::/sort/3/index-0-0-0-{{page}}.html&&历史军事::/sort/4/index-0-0-0-{{page}}.html&&游戏竞技::/sort/5/index-0-0-0-{{page}}.html&&科幻末世::/sort/6/index-0-0-0-{{page}}.html&&现代言情::/sort/7/index-0-0-0-{{page}}.html&&耽美纯爱::/sort/8/index-0-0-0-{{page}}.html&&古代言情::/sort/9/index-0-0-0-{{page}}.html&&传统武侠::/sort/10/index-0-0-0-{{page}}.html&&悬疑灵异::/sort/12/index-0-0-0-{{page}}.html&&二次元同人::/sort/18/index-0-0-0-{{page}}.html&&其他小说::/sort/0/index-0-0-0-{{page}}.html",
-    "searchUrl": "/bsearch?q={{key}}&page={{page}}",
-    "respondTime": 180000,
-    "ruleExplore": {
-      "bookList": ".burl",
-      "name": ".bname@a@text",
-      "author": ".bauthor@a@text",
-      "bookUrl": ".bname@a@href",
-      "coverUrl": ".l-img@img@src",
-      "intro": ".l-p2@text",
-      "lastChapter": ".l-last@a@text",
-      "wordCount": ".size@text"
-    },
-    "ruleSearch": {
-      "bookList": ".burl",
-      "name": ".bname@a@text",
-      "author": ".bauthor@a@text",
-      "bookUrl": ".bname@a@href",
-      "coverUrl": ".l-img@img@src",
-      "intro": ".l-p2@text",
-      "lastChapter": ".l-last@a@text",
-      "wordCount": ".size@text"
-    },
-    "ruleBookInfo": {
-      "name": "meta[property='og:novel:book_name']@content",
-      "author": "meta[property='og:novel:author']@content",
-      "coverUrl": "meta[property='og:image']@content",
-      "kind": "meta[property='og:novel:category']@content",
-      "lastChapter": "meta[property='og:novel:latest_chapter_name']@content",
-      "wordCount": ".nsize@text",
-      "intro": "#intro@text"
-    },
-    "ruleToc": {
-      "chapterList": "@js:\nvar bidMatch = String(baseUrl || '').match(/\\/read\\/(\\d+)/);\nvar chapters = [];\nif (bidMatch) {\n  var bid = bidMatch[1];\n  var resp = java.post(source.getKey() + \"/novel/html\", \"bid=\" + bid, {\n    \"Accept\": \"*/*\",\n    \"Origin\": source.getKey(),\n    \"Referer\": source.getKey() + \"/read/\" + bid + \"/\",\n    \"X-Requested-With\": \"XMLHttpRequest\"\n  });\n  var html = resp.body();\n  var doc = org.jsoup.Jsoup.parse(html);\n  var links = doc.select(\"li a[href]\");\n  for (var i = 0; i < links.length; i++) {\n    var href = links[i].attr(\"href\");\n    var part = href.match(/^\\/read\\/(\\d+)\\/p\\d+\\.html$/);\n    if (!part || part[1] !== bid) continue;\n    chapters.push({\n      title: links[i].text(),\n      url: source.getKey() + href\n    });\n  }\n}\nchapters;",
-      "chapterName": "title",
-      "chapterUrl": "url"
-    },
-    "ruleContent": {
-      "content": "@js:\nvar html = String(result || \"\");\n// 爱下电子书章节页可能先返回一个由 JavaScript 设置 __cn_v 的轻量校验页。\n// 从校验脚本中提取访问 IP 与 base36 计算参数，再用同一 HTTP 会话重试。\nif (html.indexOf(\"Loading...\") >= 0 && html.indexOf(\"__cn_v\") >= 0) {\n  var cookieHead = html.match(/document\\.cookie\\s*=\\s*[\"']__cn_v=([^\"']+)[\"']/);\n  var cookieParts = html.match(/var\\s+s\\s*=\\s*\\(\\s*(\\d+)\\s*\\)\\.toString\\(36\\)\\s*\\+\\s*\\(\\s*(\\d+)\\s*\\)\\.toString\\(36\\)/);\n  if (cookieHead && cookieParts) {\n    var cookieValue = \"__cn_v=\" + cookieHead[1] + \"_\" +\n      Number(cookieParts[1]).toString(36) + Number(cookieParts[2]).toString(36);\n    cookie.replaceCookie(baseUrl, cookieValue);\n    var retry = java.get(baseUrl, {\n      \"Accept\": \"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\",\n      \"Referer\": baseUrl\n    });\n    html = retry.body();\n  }\n}\nif (!html || html.indexOf(\"page-content\") < 0) {\n  \"\";\n} else {\n  var doc = org.jsoup.Jsoup.parse(html);\n  var paragraphs = doc.select(\"article.page-content section p\");\n  var lines = [];\n  for (var i = 0; i < paragraphs.length; i++) {\n    var line = paragraphs[i].text().trim();\n    if (line) lines.push(line);\n  }\n  lines.join(\"\\n\");\n}"
-    },
-    "weight": 0
-  },
-  {
     "bookSourceComment": "起点搜索页有 Cookie 验证。首次使用时如搜索结果异常，按书源提示在内置浏览器打开起点网页并完成验证；验证通过后会保存 Cookie，后续搜索可复用。该规则来自 XIU2 精品书源合集，未在映匣中实测。 已补入男频、女频的全部可查主分类与已找到参数的子分类，分类链接使用官网 /all 与 /mm/all 的 chanId/subCateId 路由并保留 {{page}} 分页。诸天无限使用 chanId=20109。未加入出版书库，因为本源现有详情与目录规则针对网络小说页面；也未虚构未能找到官方筛选参数的分类链接。原搜索、详情、目录、正文规则保持不变。",
     "bookSourceGroup": "小说",
     "bookSourceName": "起点中文",
